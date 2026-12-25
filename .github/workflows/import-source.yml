@@ -1,0 +1,49 @@
+name: Import RaTube Android TV source
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-source.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out RaTube
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Import upstream Android TV project
+        run: |
+          git clone --depth 1 https://github.com/ycngmn/NoTubeTV.git /tmp/NoTubeTV
+          rsync -a --exclude='.git/' --exclude='.idea/' /tmp/NoTubeTV/ ./
+          sed -i 's/applicationId = "com.ycngmn.notubetv"/applicationId = "com.ratube.tv"/' app/build.gradle.kts
+          sed -i 's/<string name="app_name">NoTubeTV<\/string>/<string name="app_name">RaTube<\/string>/' app/src/main/res/values/strings.xml
+          cat > README.md <<'EOF'
+          # RaTube
+
+          RaTube is an unofficial Android TV app based on the NoTubeTV open-source project.
+
+          - App name: RaTube
+          - Application ID: com.ratube.tv
+          - Target: Android TV / Google TV
+
+          This project retains the upstream GNU GPL v3 license and copyright notices.
+          RaTube is not affiliated with or endorsed by Google or YouTube.
+
+          Upstream: https://github.com/ycngmn/NoTubeTV
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Import Android TV source and brand as RaTube"
+            git push origin HEAD:main
+          fi
