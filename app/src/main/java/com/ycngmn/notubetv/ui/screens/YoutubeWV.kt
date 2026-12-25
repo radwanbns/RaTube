@@ -29,7 +29,10 @@ import com.ycngmn.notubetv.utils.permHandler
 import com.ycngmn.notubetv.utils.readRaw
 
 @Composable
-fun YoutubeWV(\n    forceTvMode: Boolean = false,\n    youtubeVM: YoutubeVM = viewModel()\n) {
+fun YoutubeWV(
+    forceTvMode: Boolean = false,
+    youtubeVM: YoutubeVM = viewModel()
+) {
 
     val context = LocalContext.current
     val activity = context as Activity
@@ -52,9 +55,12 @@ fun YoutubeWV(\n    forceTvMode: Boolean = false,\n    youtubeVM: YoutubeVM = vi
 
     // Translate native back-presses to 'escape' button press
     BackHandler {
-        if (state.loadingState is LoadingState.Finished)
-            navigator.evaluateJavaScript(readRaw(context, R.raw.back_bridge))
-        else exitTrigger.value = true
+        when {
+            navigator.canGoBack -> navigator.navigateBack()
+            isTv && state.loadingState is LoadingState.Finished ->
+                navigator.evaluateJavaScript(readRaw(context, R.raw.back_bridge))
+            else -> exitTrigger.value = true
+        }
     }
 
     // Fetch scripts and updates at launch
