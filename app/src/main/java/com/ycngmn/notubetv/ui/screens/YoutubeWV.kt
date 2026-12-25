@@ -69,6 +69,38 @@ fun YoutubeWV(youtubeVM: YoutubeVM = viewModel()) {
 
     if (isTv && loadingState == LoadingState.Finished && jsScript != null)
         navigator.evaluateJavaScript(jsScript)
+    // On phones, keep YouTube navigation inside RaTube and hide its
+    // optional "Open in app" promotional action when the mobile page renders it.
+    LaunchedEffect(loadingState, isTv) {
+        if (!isTv && loadingState == LoadingState.Finished) {
+            navigator.evaluateJavaScript(
+                """
+                (function() {
+                  if (window.__ratubeAppPromptFilter) return;
+                  window.__ratubeAppPromptFilter = true;
+                  const labels = ['open in app', 'افتح التطبيق', 'فتح التطبيق'];
+                  function hideAppPrompts() {
+                    document.querySelectorAll('a, button, [role="button"]').forEach(function(el) {
+                      const label = (el.innerText || el.getAttribute('aria-label') || '').trim().toLowerCase();
+                      const href = (el.getAttribute('href') || '').toLowerCase();
+                      const isAppLink = href.startsWith('intent://') || href.startsWith('vnd.youtube:');
+                      const isPrompt = labels.some(function(value) { return label === value || label.includes(value); });
+                      if (isAppLink || isPrompt) {
+                        const target = el.closest('ytd-button-renderer, ytm-button-renderer, ytm-promo, [role="dialog"]') || el;
+                        target.style.setProperty('display', 'none', 'important');
+                      }
+                    });
+                  }
+                  hideAppPrompts();
+                  new MutationObserver(hideAppPrompts).observe(document.documentElement, {
+                    childList: true, subtree: true, attributes: true, attributeFilter: ['href']
+                  });
+                })();
+                """.trimIndent()
+            )
+        }
+    }
+
     // If any update found, show the dialog.
     if (updateData != null) UpdateDialog(updateData, navigator)
     // If exit button is pressed, 'finish the activity' aka 'exit the app'.
