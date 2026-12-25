@@ -1,6 +1,7 @@
 package com.ycngmn.notubetv.ui.screens
 
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
@@ -32,8 +33,15 @@ fun YoutubeWV(youtubeVM: YoutubeVM = viewModel()) {
 
     val context = LocalContext.current
     val activity = context as Activity
+    // Keep the TV interface on Leanback devices and use the normal responsive
+    // YouTube website on phones and tablets.
+    val isTv = remember {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    }
 
-    val state = rememberWebViewState("https://www.youtube.com/tv")
+    val state = rememberWebViewState(
+        if (isTv) "https://www.youtube.com/tv" else "https://www.youtube.com/"
+    )
     val navigator = rememberWebViewNavigator()
 
     val jsScript = youtubeVM.scriptData
@@ -51,13 +59,15 @@ fun YoutubeWV(youtubeVM: YoutubeVM = viewModel()) {
 
     // Fetch scripts and updates at launch
     LaunchedEffect(Unit) {
-        youtubeVM.setScript(fetchScripts() )
+        if (isTv) {
+            youtubeVM.setScript(fetchScripts())
+        }
         getUpdate(context, navigator) { update ->
             if (update != null) youtubeVM.setUpdate(update)
         }
     }
 
-    if (loadingState == LoadingState.Finished && jsScript != null)
+    if (isTv && loadingState == LoadingState.Finished && jsScript != null)
         navigator.evaluateJavaScript(jsScript)
     // If any update found, show the dialog.
     if (updateData != null) UpdateDialog(updateData, navigator)
@@ -90,7 +100,9 @@ fun YoutubeWV(youtubeVM: YoutubeVM = viewModel()) {
             state.webSettings.apply {
                 // This user agent provides native like experience.
                 // "PS4" for 4K. "Wired" for previews.
-                customUserAgentString = "Mozilla/5.0 Cobalt/25 (Sony, PS4, Wired)"
+                if (isTv) {
+                    customUserAgentString = "Mozilla/5.0 Cobalt/25 (Sony, PS4, Wired)"
+                }
                 isJavaScriptEnabled = true
 
                 androidWebSettings.apply {
@@ -116,7 +128,9 @@ fun YoutubeWV(youtubeVM: YoutubeVM = viewModel()) {
                 // Enables hardware acceleration
                 setLayerType(View.LAYER_TYPE_HARDWARE, null)
                 // Set the zoom to 25% to fit the screen. Side-effect of viewport spoofing.
-                setInitialScale(25)
+                if (isTv) {
+                    setInitialScale(25)
+                }
 
                 // Hide scrollbars
                 isVerticalScrollBarEnabled = false
