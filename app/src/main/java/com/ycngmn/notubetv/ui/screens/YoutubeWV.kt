@@ -29,14 +29,14 @@ import com.ycngmn.notubetv.utils.permHandler
 import com.ycngmn.notubetv.utils.readRaw
 
 @Composable
-fun YoutubeWV(youtubeVM: YoutubeVM = viewModel()) {
+fun YoutubeWV(\n    forceTvMode: Boolean = false,\n    youtubeVM: YoutubeVM = viewModel()\n) {
 
     val context = LocalContext.current
     val activity = context as Activity
     // Keep the TV interface on Leanback devices and use the normal responsive
     // YouTube website on phones and tablets.
-    val isTv = remember {
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    val isTv = remember(forceTvMode) {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || forceTvMode
     }
 
     val state = rememberWebViewState(
