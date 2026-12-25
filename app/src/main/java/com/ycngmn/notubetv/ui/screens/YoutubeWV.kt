@@ -69,30 +69,59 @@ fun YoutubeWV(youtubeVM: YoutubeVM = viewModel()) {
 
     if (isTv && loadingState == LoadingState.Finished && jsScript != null)
         navigator.evaluateJavaScript(jsScript)
-    // On phones, keep YouTube navigation inside RaTube and hide its
-    // optional "Open in app" promotional action when the mobile page renders it.
+    // On phones, keep navigation inside RaTube, hide the app promo, and
+    // replace YouTube's header mark with RaTube branding. TV remains untouched.
     LaunchedEffect(loadingState, isTv) {
         if (!isTv && loadingState == LoadingState.Finished) {
             navigator.evaluateJavaScript(
                 """
                 (function() {
-                  if (window.__ratubeAppPromptFilter) return;
-                  window.__ratubeAppPromptFilter = true;
-                  const labels = ['open in app', 'افتح التطبيق', 'فتح التطبيق'];
-                  function hideAppPrompts() {
+                  if (window.__ratubeMobileBranding) return;
+                  window.__ratubeMobileBranding = true;
+
+                  const style = document.createElement('style');
+                  style.textContent = [
+                    'ytmobile-topbar-logo-renderer img, ytmobile-topbar-logo-renderer yt-icon,',
+                    'ytd-topbar-logo-renderer #logo-icon, ytd-topbar-logo-renderer #logo img {',
+                    '  visibility: hidden !important;',
+                    '}',
+                    '.ratube-mobile-brand {',
+                    '  display: inline-flex !important; align-items: center; gap: 5px;',
+                    '  color: #e62117 !important; font-size: 20px !important;',
+                    '  font-weight: 700 !important; letter-spacing: -0.5px;',
+                    '  white-space: nowrap !important; visibility: visible !important;',
+                    '}'
+                  ].join('');
+                  (document.head || document.documentElement).appendChild(style);
+
+                  function applyRaTubeBrand() {
+                    const logo = document.querySelector(
+                      'ytmobile-topbar-logo-renderer a, ytd-topbar-logo-renderer #logo'
+                    );
+                    if (logo && !logo.querySelector('.ratube-mobile-brand')) {
+                      const brand = document.createElement('span');
+                      brand.className = 'ratube-mobile-brand';
+                      brand.textContent = 'RaTube';
+                      logo.appendChild(brand);
+                    }
+
+                    const labels = ['open in app', 'افتح التطبيق', 'فتح التطبيق'];
                     document.querySelectorAll('a, button, [role="button"]').forEach(function(el) {
                       const label = (el.innerText || el.getAttribute('aria-label') || '').trim().toLowerCase();
                       const href = (el.getAttribute('href') || '').toLowerCase();
                       const isAppLink = href.startsWith('intent://') || href.startsWith('vnd.youtube:');
-                      const isPrompt = labels.some(function(value) { return label === value || label.includes(value); });
+                      const isPrompt = labels.some(function(value) {
+                        return label === value || label.includes(value);
+                      });
                       if (isAppLink || isPrompt) {
                         const target = el.closest('ytd-button-renderer, ytm-button-renderer, ytm-promo, [role="dialog"]') || el;
                         target.style.setProperty('display', 'none', 'important');
                       }
                     });
                   }
-                  hideAppPrompts();
-                  new MutationObserver(hideAppPrompts).observe(document.documentElement, {
+
+                  applyRaTubeBrand();
+                  new MutationObserver(applyRaTubeBrand).observe(document.documentElement, {
                     childList: true, subtree: true, attributes: true, attributeFilter: ['href']
                   });
                 })();
